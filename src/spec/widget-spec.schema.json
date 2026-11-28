@@ -138,95 +138,36 @@
           "properties": {
             "light": {
               "type": "object",
-              "properties": {
-                "primary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onPrimary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "primaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onPrimaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "secondary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSecondary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "secondaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSecondaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "tertiary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onTertiary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "tertiaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onTertiaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "background": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onBackground": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "surface": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSurface": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "surfaceVariant": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSurfaceVariant": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "outline": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "outlineVariant": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "error": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onError": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                }
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "primary",
+                  "onPrimary",
+                  "primaryContainer",
+                  "onPrimaryContainer",
+                  "secondary",
+                  "onSecondary",
+                  "secondaryContainer",
+                  "onSecondaryContainer",
+                  "tertiary",
+                  "onTertiary",
+                  "tertiaryContainer",
+                  "onTertiaryContainer",
+                  "background",
+                  "onBackground",
+                  "surface",
+                  "onSurface",
+                  "surfaceVariant",
+                  "onSurfaceVariant",
+                  "outline",
+                  "outlineVariant",
+                  "error",
+                  "onError"
+                ]
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
               },
               "required": [
                 "primary",
@@ -251,100 +192,40 @@
                 "outlineVariant",
                 "error",
                 "onError"
-              ],
-              "additionalProperties": false
+              ]
             },
             "dark": {
               "type": "object",
-              "properties": {
-                "primary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onPrimary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "primaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onPrimaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "secondary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSecondary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "secondaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSecondaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "tertiary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onTertiary": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "tertiaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onTertiaryContainer": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "background": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onBackground": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "surface": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSurface": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "surfaceVariant": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onSurfaceVariant": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "outline": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "outlineVariant": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "error": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                },
-                "onError": {
-                  "type": "string",
-                  "pattern": "^#[0-9a-fA-F]{6}$"
-                }
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "primary",
+                  "onPrimary",
+                  "primaryContainer",
+                  "onPrimaryContainer",
+                  "secondary",
+                  "onSecondary",
+                  "secondaryContainer",
+                  "onSecondaryContainer",
+                  "tertiary",
+                  "onTertiary",
+                  "tertiaryContainer",
+                  "onTertiaryContainer",
+                  "background",
+                  "onBackground",
+                  "surface",
+                  "onSurface",
+                  "surfaceVariant",
+                  "onSurfaceVariant",
+                  "outline",
+                  "outlineVariant",
+                  "error",
+                  "onError"
+                ]
+              },
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
               },
               "required": [
                 "primary",
@@ -369,8 +250,7 @@
                 "outlineVariant",
                 "error",
                 "onError"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "required": [

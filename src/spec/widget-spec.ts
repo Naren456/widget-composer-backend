@@ -119,9 +119,7 @@ const dp = z.number().int().min(0).max(64);
 const imageDp = z.number().int().min(24).max(240);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a six digit hex color, such as #AABBCC");
 export const widgetPaletteSchema = z.object({ background: color, surface: color, text: color, muted: color, accent: color, border: color }).strict();
-export const semanticColorSchemeSchema: z.ZodType<SemanticColorScheme> = z.object(
-  Object.fromEntries(COLOR_ROLES.map((role) => [role, color])),
-).strict();
+export const semanticColorSchemeSchema: z.ZodType<SemanticColorScheme> = z.record(z.enum(COLOR_ROLES), color);
 const colorSchemesSchema = z.object({
   light: semanticColorSchemeSchema,
   dark: semanticColorSchemeSchema,

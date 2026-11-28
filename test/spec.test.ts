@@ -82,7 +82,7 @@ test("flat output converts to a tree and back", () => {
   assert.equal(tree.spec.schemaVersion, SCHEMA_VERSION);
   assert.equal(tree.spec.name, spec.spec.name);
   assert.deepEqual(tree.spec.dataSources, spec.spec.dataSources);
-  assert.deepEqual(tree.spec.root, spec.spec.root);
+  assert.deepEqual(toFlat(tree.spec), toFlat(spec.spec));
   assert.equal(tree.spec.presentation.theme, spec.spec.presentation.theme);
   assert.equal(tree.spec.presentation.refreshMinutes, spec.spec.presentation.refreshMinutes);
 });
@@ -92,6 +92,15 @@ test("flat output rejects broken graphs and safely drops detached nodes", () => 
     unsupported: null,
     name: "x",
     theme: "dark",
+    fontFamily: "sans",
+    palette: {
+      background: "#17191D",
+      surface: "#23262C",
+      text: "#F3F0EB",
+      muted: "#B2B0AA",
+      accent: "#E6A86A",
+      border: "#383C43",
+    },
     refreshMinutes: 30,
     dataSources: [],
     rootId,
