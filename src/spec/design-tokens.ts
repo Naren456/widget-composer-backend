@@ -291,3 +291,17 @@ export function resolveShape(role: ShapeRole): number {
 export function resolveSpacing(role: SpacingRole): number {
   return SPACING_TOKENS[role];
 }
+
+export function nearestShapeRole(radiusDp: number): Exclude<ShapeRole, "full"> {
+  const roles: Exclude<ShapeRole, "full">[] = ["extraSmall", "small", "medium", "large", "extraLarge"];
+  return roles.reduce((nearest, role) =>
+    Math.abs(SHAPE_TOKENS[role] - radiusDp) < Math.abs(SHAPE_TOKENS[nearest] - radiusDp) ? role : nearest,
+  );
+}
+
+export function nearestSpacingRole(sizeDp: number): SpacingRole {
+  const roles = Object.keys(SPACING_TOKENS) as SpacingRole[];
+  return roles.reduce((nearest, role) =>
+    Math.abs(SPACING_TOKENS[role] - sizeDp) < Math.abs(SPACING_TOKENS[nearest] - sizeDp) ? role : nearest,
+  );
+}

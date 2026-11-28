@@ -1,8 +1,7 @@
-import { lookup } from "node:dns/promises";
-import { isIP, type LookupFunction } from "node:net";
 import { request } from "node:https";
 
 import { HttpError } from "../../lib/errors.js";
+import { decodeHtmlEntities, pinnedLookup, resolvePublicUrl, safePublicLink } from "../../lib/net.js";
 import { type SourceData } from "../connectors/github.js";
 import { fetchWebsitePage, fetchWidgetImageAsset, type ImageAsset } from "./website.js";
 
@@ -12,50 +11,7 @@ const MAX_STORIES = 20;
 const MAX_REDIRECTS = 4;
 const MAX_SUMMARY_CHARS = 500;
 
-type SafeAddress = { url: URL; address: string; family: number };
 type Downloaded = { kind: "document"; url: URL; body: string; contentType: string } | { kind: "redirect"; url: URL; location: string };
-
-function isPublicAddress(address: string): boolean {
-  const version = isIP(address);
-  if (version === 4) {
-    const [a, b] = address.split(".").map(Number);
-    return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 0 || b === 168)) ||
-      (a === 198 && (b === 18 || b === 19 || b === 51)) || (a === 203 && b === 0));
-  }
-  if (version === 6) {
-    const value = address.toLowerCase();
-    return !(value === "::" || value === "::1" || value.startsWith("fc") || value.startsWith("fd") ||
-      value.startsWith("fe8") || value.startsWith("fe9") || value.startsWith("fea") ||
-      value.startsWith("feb") || value.startsWith("ff") || value.startsWith("::ffff:"));
-  }
-  return false;
-}
-
-async function safeAddress(rawUrl: string): Promise<SafeAddress> {
-  let url: URL;
-  try { url = new URL(rawUrl); } catch { throw new HttpError(422, "INVALID_NEWS_URL", "Use a public HTTPS site or RSS/Atom feed URL."); }
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-  if (url.protocol !== "https:" || url.username || url.password || url.port || !hostname ||
-    hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local")) {
-    throw new HttpError(422, "INVALID_NEWS_URL", "News sources must use public HTTPS URLs without credentials or custom ports.");
-  }
-  const records = isIP(hostname) ? [{ address: hostname, family: isIP(hostname) }] :
-    await lookup(hostname, { all: true, verbatim: true }).catch(() => []);
-  if (records.length === 0 || records.some(({ address }) => !isPublicAddress(address))) {
-    throw new HttpError(422, "INVALID_NEWS_URL", "That news source is not a public webpage.");
-  }
-  url.hash = "";
-  return { url, address: records[0].address, family: records[0].family };
-}
-
-function pinnedLookup(address: string, family: number): LookupFunction {
-  return (_hostname, options, callback) => {
-    if (options.all) callback(null, [{ address, family }]);
-    else callback(null, address, family);
-  };
-}
 
 function download(url: URL, address: string, family: number): Promise<Downloaded> {
   return new Promise((resolve, reject) => {
@@ -114,7 +70,7 @@ function download(url: URL, address: string, family: number): Promise<Downloaded
   });
 }
 
-function attributes(tag: string): Record<string, string> {
+function xmlAttrs(tag: string): Record<string, string> {
   const result: Record<string, string> = {};
   for (const match of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
     result[match[1].toLowerCase()] = decodeXml(match[2] ?? match[3] ?? "");
@@ -126,7 +82,7 @@ function decodeXml(raw: string): string {
   return raw.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/i, "$1")
     .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<[^>]*>/g, " ")
-    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_entity, code: string) => {
+    .replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (_, code: string) => {
       if (code[0] === "#") {
         const value = code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
         return Number.isFinite(value) && value <= 0x10ffff ? String.fromCodePoint(value) : "";
@@ -155,25 +111,13 @@ function rawTagValue(block: string, names: string[]): string {
   return "";
 }
 
-function safeContentUrl(raw: string, base: URL): string {
-  if (!raw || raw.length > 2_048) return "";
-  try {
-    const url = new URL(raw, base);
-    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (url.protocol !== "https:" || url.username || url.password || url.port || hostname === "localhost" ||
-      hostname.endsWith(".localhost") || hostname.endsWith(".local") || (isIP(hostname) > 0 && !isPublicAddress(hostname))) return "";
-    url.hash = "";
-    return url.toString();
-  } catch { return ""; }
-}
-
 function linkedFeed(html: string, pageUrl: URL): string | null {
   for (const match of html.matchAll(/<link\b[^>]*>/gi)) {
-    const values = attributes(match[0]);
+    const values = xmlAttrs(match[0]);
     const rels = (values.rel ?? "").toLowerCase().split(/\s+/);
     const type = (values.type ?? "").toLowerCase().split(";")[0].trim();
     if (rels.includes("alternate") && ["application/rss+xml", "application/atom+xml", "application/xml", "text/xml"].includes(type)) {
-      const url = safeContentUrl(values.href ?? "", pageUrl);
+      const url = safePublicLink(values.href ?? "", pageUrl);
       if (url) return url;
     }
   }
@@ -182,31 +126,31 @@ function linkedFeed(html: string, pageUrl: URL): string | null {
 
 function storyLink(block: string, base: URL): string {
   for (const match of block.matchAll(/<link\b[^>]*>/gi)) {
-    const values = attributes(match[0]);
+    const values = xmlAttrs(match[0]);
     const rel = (values.rel ?? "alternate").toLowerCase();
     if (rel === "alternate" || rel === "") {
       const raw = values.href || (match[0].match(/>([\s\S]*?)<\/link\s*>/i)?.[1] ?? "");
-      const safe = safeContentUrl(decodeXml(raw), base);
+      const safe = safePublicLink(decodeXml(raw), base);
       if (safe) return safe;
     }
   }
   const raw = tagValue(block, ["guid", "id"]);
-  return safeContentUrl(raw, base);
+  return safePublicLink(raw, base);
 }
 
 function storyImage(block: string, base: URL): string | undefined {
   const candidates: string[] = [];
   for (const match of block.matchAll(/<(?:enclosure|media:content|media:thumbnail|itunes:image)\b[^>]*>/gi)) {
-    const attrs = attributes(match[0]);
-    const value = attrs.url ?? attrs.href;
-    const type = (attrs.type ?? "").toLowerCase();
+    const a = xmlAttrs(match[0]);
+    const value = a.url ?? a.href;
+    const type = (a.type ?? "").toLowerCase();
     if (value && (!type || type.startsWith("image/"))) candidates.push(value);
   }
   const encodedContent = rawTagValue(block, ["content:encoded", "description", "summary"]);
   const embedded = /<img\b[^>]*(?:src|data-src)\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(encodedContent);
   if (embedded) candidates.push(embedded[1] ?? embedded[2]);
   for (const candidate of candidates) {
-    const url = safeContentUrl(candidate, base);
+    const url = safePublicLink(candidate, base);
     if (url) return url;
   }
   return undefined;
@@ -247,8 +191,7 @@ export function linkedPageStories(page: SourceData, publisherUrl: URL): SourceDa
       if (link.title.trim().length < 25 || !link.url || link.url === canonical) return false;
       try {
         const url = new URL(link.url);
-        const host = url.hostname.replace(/^www\./i, "");
-        return host === publisherHost && url.pathname !== "/" && !excludedPath.test(url.pathname);
+        return url.hostname.replace(/^www\./i, "") === publisherHost && url.pathname !== "/" && !excludedPath.test(url.pathname);
       } catch {
         return false;
       }
@@ -317,7 +260,7 @@ export async function fetchNewsFeed(rawUrl: string, options: { imageIndexes?: nu
   let currentUrl = rawUrl;
   let followedSiteFeed = false;
   for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect += 1) {
-    const safe = await safeAddress(currentUrl);
+    const safe = await resolvePublicUrl(currentUrl, "INVALID_NEWS_URL", "news source");
     const result = await download(safe.url, safe.address, safe.family);
     if (result.kind === "redirect") {
       if (redirect === MAX_REDIRECTS) throw new HttpError(502, "NEWS_FEED_REDIRECT", "The news source redirected too many times.");
@@ -338,8 +281,6 @@ export async function fetchNewsFeed(rawUrl: string, options: { imageIndexes?: nu
         redirect = -1;
         continue;
       }
-      // Some publishers omit feed discovery metadata. Fall back to the bounded
-      // homepage inventory so the connector still exposes linked article cards.
       const page = await fetchWebsitePage(result.url.toString());
       const stories = linkedPageStories(page, result.url);
       await enrichNewsImages(stories, options.imageIndexes ?? []);

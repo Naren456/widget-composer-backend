@@ -43,6 +43,14 @@
         {
           "type": "number",
           "const": 10
+        },
+        {
+          "type": "number",
+          "const": 11
+        },
+        {
+          "type": "number",
+          "const": 12
         }
       ]
     },
@@ -114,6 +122,260 @@
             "muted",
             "accent",
             "border"
+          ],
+          "additionalProperties": false
+        },
+        "designSystem": {
+          "type": "string",
+          "const": "material3-expressive"
+        },
+        "seedColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "colorSchemes": {
+          "type": "object",
+          "properties": {
+            "light": {
+              "type": "object",
+              "properties": {
+                "primary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onPrimary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "primaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onPrimaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "secondary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSecondary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "secondaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSecondaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "tertiary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onTertiary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "tertiaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onTertiaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "background": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onBackground": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSurface": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "surfaceVariant": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSurfaceVariant": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "outline": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "outlineVariant": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "error": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onError": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                }
+              },
+              "required": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "outline",
+                "outlineVariant",
+                "error",
+                "onError"
+              ],
+              "additionalProperties": false
+            },
+            "dark": {
+              "type": "object",
+              "properties": {
+                "primary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onPrimary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "primaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onPrimaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "secondary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSecondary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "secondaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSecondaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "tertiary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onTertiary": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "tertiaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onTertiaryContainer": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "background": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onBackground": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "surface": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSurface": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "surfaceVariant": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onSurfaceVariant": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "outline": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "outlineVariant": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "error": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                },
+                "onError": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$"
+                }
+              },
+              "required": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "outline",
+                "outlineVariant",
+                "error",
+                "onError"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "light",
+            "dark"
           ],
           "additionalProperties": false
         },
@@ -274,6 +536,18 @@
               "minimum": 0,
               "maximum": 64
             },
+            "gapRole": {
+              "type": "string",
+              "enum": [
+                "none",
+                "extraSmall",
+                "small",
+                "medium",
+                "large",
+                "extraLarge",
+                "extraExtraLarge"
+              ]
+            },
             "surface": {
               "type": "boolean"
             },
@@ -282,10 +556,33 @@
               "minimum": 0,
               "maximum": 24
             },
+            "shapeRole": {
+              "type": "string",
+              "enum": [
+                "extraSmall",
+                "small",
+                "medium",
+                "large",
+                "extraLarge",
+                "full"
+              ]
+            },
             "paddingDp": {
               "type": "integer",
               "minimum": 0,
               "maximum": 24
+            },
+            "paddingRole": {
+              "type": "string",
+              "enum": [
+                "none",
+                "extraSmall",
+                "small",
+                "medium",
+                "large",
+                "extraLarge",
+                "extraExtraLarge"
+              ]
             },
             "children": {
               "minItems": 1,
@@ -322,6 +619,17 @@
                 "caption"
               ]
             },
+            "typographyRole": {
+              "type": "string",
+              "enum": [
+                "display",
+                "headline",
+                "title",
+                "body",
+                "label",
+                "numeral"
+              ]
+            },
             "fontSizeDp": {
               "type": "integer",
               "minimum": 10,
@@ -341,6 +649,33 @@
                 "text",
                 "muted",
                 "accent"
+              ]
+            },
+            "colorRole": {
+              "type": "string",
+              "enum": [
+                "primary",
+                "onPrimary",
+                "primaryContainer",
+                "onPrimaryContainer",
+                "secondary",
+                "onSecondary",
+                "secondaryContainer",
+                "onSecondaryContainer",
+                "tertiary",
+                "onTertiary",
+                "tertiaryContainer",
+                "onTertiaryContainer",
+                "background",
+                "onBackground",
+                "surface",
+                "onSurface",
+                "surfaceVariant",
+                "onSurfaceVariant",
+                "outline",
+                "outlineVariant",
+                "error",
+                "onError"
               ]
             }
           },
@@ -390,6 +725,17 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 24
+            },
+            "shapeRole": {
+              "type": "string",
+              "enum": [
+                "extraSmall",
+                "small",
+                "medium",
+                "large",
+                "extraLarge",
+                "full"
+              ]
             }
           },
           "required": [
@@ -619,6 +965,18 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 64
+            },
+            "sizeRole": {
+              "type": "string",
+              "enum": [
+                "none",
+                "extraSmall",
+                "small",
+                "medium",
+                "large",
+                "extraLarge",
+                "extraExtraLarge"
+              ]
             }
           },
           "required": [
@@ -807,6 +1165,83 @@
             "label",
             "isSelected",
             "valueBinding"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "shape"
+            },
+            "shape": {
+              "type": "string",
+              "enum": [
+                "circle",
+                "square",
+                "rounded_rectangle",
+                "pill",
+                "line"
+              ]
+            },
+            "colorToken": {
+              "type": "string",
+              "enum": [
+                "background",
+                "surface",
+                "text",
+                "muted",
+                "accent",
+                "border"
+              ]
+            },
+            "widthDp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 240
+            },
+            "heightDp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 240
+            }
+          },
+          "required": [
+            "type",
+            "shape",
+            "widthDp",
+            "heightDp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "badge"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "tone": {
+              "type": "string",
+              "enum": [
+                "neutral",
+                "info",
+                "success",
+                "warning",
+                "danger"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "label",
+            "tone"
           ],
           "additionalProperties": false
         }

@@ -20,6 +20,8 @@ export const COMPONENT_CATALOG = [
   { type: "toggle", description: "Binary on/off switch with a label and optional data binding.", properties: ["label", "isOn", "valueBinding"] },
   { type: "slider", description: "Range slider control with a label; value binds to a numeric binding between minValue and maxValue.", properties: ["label", "minValue", "maxValue", "step", "valueBinding"] },
   { type: "chip", description: "Selection chip with a label and optional selection state binding.", properties: ["label", "isSelected", "valueBinding"] },
+  { type: "shape", description: "Small decorative shape for visual accents. Choose circle, square, rounded_rectangle, pill, or line and a semantic palette color.", properties: ["shape", "colorToken", "widthDp", "heightDp"] },
+  { type: "badge", description: "Compact status badge with a short label and semantic tone: neutral, info, success, warning, or danger.", properties: ["label", "tone"] },
 ] as const;
 
 export const WIDGET_SIZES = ["small", "medium", "large"] as const;

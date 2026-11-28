@@ -1,8 +1,7 @@
-import { lookup } from "node:dns/promises";
-import { isIP, type LookupFunction } from "node:net";
 import { request } from "node:https";
 
 import { HttpError } from "../../lib/errors.js";
+import { decodeHtmlEntities, pinnedLookup, resolvePublicUrl, safePublicLink } from "../../lib/net.js";
 import { type SourceData, type StructuredWebsiteData } from "../connectors/github.js";
 
 const MAX_HTML_BYTES = 8_000_000;
@@ -18,67 +17,7 @@ const MAX_PARAGRAPHS = 160;
 const MAX_REDIRECTS = 5;
 const REQUEST_TIMEOUT_MS = 8_000;
 
-function isPublicAddress(address: string): boolean {
-  const version = isIP(address);
-  if (version === 4) {
-    const octets = address.split(".").map(Number);
-    const [a, b] = octets;
-    return !(
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && (b === 0 || b === 168)) ||
-      (a === 198 && (b === 18 || b === 19 || b === 51)) ||
-      (a === 203 && b === 0)
-    );
-  }
-  if (version === 6) {
-    const normalized = address.toLowerCase();
-    return !(
-      normalized === "::" || normalized === "::1" ||
-      normalized.startsWith("fc") || normalized.startsWith("fd") ||
-      normalized.startsWith("fe8") || normalized.startsWith("fe9") ||
-      normalized.startsWith("fea") || normalized.startsWith("feb") ||
-      normalized.startsWith("ff") || normalized.startsWith("::ffff:")
-    );
-  }
-  return false;
-}
-
-async function checkedUrl(raw: string): Promise<{ url: URL; address: string; family: number }> {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new HttpError(422, "INVALID_WEBSITE_URL", "Use a public HTTPS webpage URL.");
-  }
-  const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-  if (
-    url.protocol !== "https:" || url.username || url.password || url.port ||
-    !hostname || hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local")
-  ) {
-    throw new HttpError(422, "INVALID_WEBSITE_URL", "Only public HTTPS webpages on the default port are supported.");
-  }
-
-  const records = isIP(hostname)
-    ? [{ address: hostname, family: isIP(hostname) }]
-    : await lookup(hostname, { all: true, verbatim: true }).catch(() => []);
-  if (records.length === 0 || records.some((record) => !isPublicAddress(record.address))) {
-    throw new HttpError(422, "INVALID_WEBSITE_URL", "That address is not a public webpage.");
-  }
-  url.hash = "";
-  return { url, address: records[0].address, family: records[0].family };
-}
-
 type DownloadResult = { html: string; truncated?: boolean } | { redirect: string };
-
-function pinnedLookup(address: string, family: number): LookupFunction {
-  return (_hostname, options, callback) => {
-    if (options.all) callback(null, [{ address, family }]);
-    else callback(null, address, family);
-  };
-}
 
 function downloadHtml(url: URL, address: string, family: number): Promise<DownloadResult> {
   return new Promise((resolve, reject) => {
@@ -205,7 +144,7 @@ async function fetchImageAsset(rawUrl: string): Promise<ImageAsset | null> {
   let currentUrl = rawUrl;
   for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
     try {
-      const { url, address, family } = await checkedUrl(currentUrl);
+      const { url, address, family } = await resolvePublicUrl(currentUrl, "INVALID_WEBSITE_URL", "webpage");
       const result = await downloadImage(url, address, family);
       if ("asset" in result) return result.asset;
       if (redirect === MAX_REDIRECTS) return null;
@@ -222,40 +161,16 @@ export function fetchWidgetImageAsset(rawUrl: string): Promise<ImageAsset | null
   return fetchImageAsset(rawUrl);
 }
 
-function decodeHtml(value: string): string {
-  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code: string) => {
-    if (code[0] === "#") {
-      const numeric = code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(numeric) ? String.fromCodePoint(Math.min(numeric, 0x10ffff)) : "";
-    }
-    return ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " })[code.toLowerCase()] ?? "";
-  });
-}
-
 function readable(value: string): string {
-  return decodeHtml(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 200);
+  return decodeHtmlEntities(value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).slice(0, 200);
 }
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const match of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
-    out[match[1].toLowerCase()] = decodeHtml(match[2] ?? match[3] ?? match[4] ?? "");
+    out[match[1].toLowerCase()] = decodeHtmlEntities(match[2] ?? match[3] ?? match[4] ?? "");
   }
   return out;
-}
-
-function safePageLink(raw: string, base: URL): string {
-  try {
-    const link = new URL(raw, base);
-    const host = link.hostname.toLowerCase().replace(/\.$/, "");
-    if (link.protocol !== "https:" || link.username || link.password || link.port ||
-      host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      (isIP(host) > 0 && !isPublicAddress(host))) return "";
-    link.hash = "";
-    return link.toString();
-  } catch {
-    return "";
-  }
 }
 
 function meta(html: string, names: string[]): string {
@@ -298,11 +213,11 @@ function structuredEntries(html: string, baseUrl: URL): StructuredWebsiteData[] 
         name: text("name"),
         headline: text("headline"),
         description: text("description"),
-        url: rawUrl ? safePageLink(rawUrl, baseUrl) : "",
+        url: rawUrl ? safePublicLink(rawUrl, baseUrl) : "",
         author: author.slice(0, 200),
         datePublished: text("datePublished"),
         keywords: Array.isArray(object.keywords) ? object.keywords.map(String).join(", ").slice(0, 500) : text("keywords"),
-        imageUrl: rawImageUrl ? safePageLink(rawImageUrl, baseUrl) : "",
+        imageUrl: rawImageUrl ? safePublicLink(rawImageUrl, baseUrl) : "",
       });
     }
     for (const [key, child] of Object.entries(object)) {
@@ -324,7 +239,7 @@ function relevantPageText(rawText: string, query = ""): string {
   if (chunks.length <= MAX_PAGE_TEXT_CHUNKS) return chunks.join(" ").slice(0, MAX_PAGE_TEXT_CHARS);
 
   const terms = [...new Set(query.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])];
-  const selected = chunks.map((text, index) => ({
+  return chunks.map((text, index) => ({
     text,
     index,
     score: terms.reduce((score, term) => score + (text.toLowerCase().includes(term) ? 1 : 0), 0),
@@ -332,8 +247,8 @@ function relevantPageText(rawText: string, query = ""): string {
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, MAX_PAGE_TEXT_CHUNKS)
     .sort((a, b) => a.index - b.index)
-    .map(({ text }) => text);
-  return selected.join(" ").slice(0, MAX_PAGE_TEXT_CHARS);
+    .map(({ text }) => text)
+    .join(" ").slice(0, MAX_PAGE_TEXT_CHARS);
 }
 
 export function extractWebsiteHtml(html: string, url: URL, query = "", truncated = false): SourceData {
@@ -351,21 +266,20 @@ export function extractWebsiteHtml(html: string, url: URL, query = "", truncated
   let textLength = 0;
   const pageParagraphs = paragraphs.filter((paragraph) => {
     if (textLength >= MAX_PAGE_TEXT_CHARS) return false;
-    const remaining = MAX_PAGE_TEXT_CHARS - textLength;
-    textLength += Math.min(paragraph.length, remaining);
+    textLength += Math.min(paragraph.length, MAX_PAGE_TEXT_CHARS - textLength);
     return true;
   }).map((paragraph) => paragraph.slice(0, MAX_PAGE_TEXT_CHARS));
-  const rawPageText = decodeHtml(content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+  const rawPageText = decodeHtmlEntities(content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
   const pageText = relevantPageText(rawPageText, query);
   const links = [...content.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a\s*>/gi)]
     .map((match) => {
       const tag = match[0].slice(0, match[0].indexOf(">") + 1);
       const href = attrs(tag).href;
-      const hrefUrl = href ? safePageLink(href, url) : "";
+      const hrefUrl = href ? safePublicLink(href, url) : "";
       const linkTitle = readable(match[1]);
       const imageTag = match[1].match(/<img\b[^>]*>/i)?.[0];
       const imageAttrs = imageTag ? attrs(imageTag) : {};
-      const imageUrl = safePageLink(imageAttrs["data-src"] ?? imageAttrs.src ?? imageAttrs["data-original"] ?? "", url);
+      const imageUrl = safePublicLink(imageAttrs["data-src"] ?? imageAttrs.src ?? imageAttrs["data-original"] ?? "", url);
       return hrefUrl && linkTitle ? { title: linkTitle, url: hrefUrl, ...(imageUrl ? { imageUrl } : {}) } : null;
     })
     .filter((link): link is { title: string; url: string; imageUrl?: string } => link !== null)
@@ -375,7 +289,7 @@ export function extractWebsiteHtml(html: string, url: URL, query = "", truncated
     .map((match) => {
       const values = attrs(match[0]);
       const raw = values["data-src"] ?? values.src ?? values["data-original"] ?? values.srcset?.split(",")[0]?.trim().split(/\s+/)[0] ?? "";
-      const imageUrl = safePageLink(raw, url);
+      const imageUrl = safePublicLink(raw, url);
       if (!imageUrl) return null;
       return { url: imageUrl, alt: (values.alt ?? "").slice(0, 200), title: (values.title ?? "").slice(0, 200) };
     })
@@ -401,8 +315,8 @@ export function extractWebsiteHtml(html: string, url: URL, query = "", truncated
   const logoCandidate = imageCandidates.find((href) =>
     Boolean(href) && !/\.(?:ico|svg)(?:$|[?#])/i.test(href),
   ) ?? "";
-  const canonicalUrl = canonicalTag?.href ? safePageLink(canonicalTag.href, url) || url.toString() : url.toString();
-  const logoUrl = logoCandidate ? safePageLink(logoCandidate, url) : "";
+  const canonicalUrl = canonicalTag?.href ? safePublicLink(canonicalTag.href, url) || url.toString() : url.toString();
+  const logoUrl = logoCandidate ? safePublicLink(logoCandidate, url) : "";
   const metadata = { title, description, canonicalUrl, logoUrl, headings, paragraphs: pageParagraphs, pageText, links, images, structuredData, truncated };
   const items = [
     { title, url: canonicalUrl, repo: url.hostname, number: 0, author: description, updatedAt: "", ...(logoUrl ? { imageUrl: logoUrl } : {}) },
@@ -425,11 +339,7 @@ export function extractWebsiteHtml(html: string, url: URL, query = "", truncated
     ...images.slice(0, 2).map((image, index) => ({ title: image.alt || image.title || `Page image ${index + 1}`, url: image.url, repo: url.hostname, number: index + 1, author: "", updatedAt: "", imageUrl: image.url })),
   ].filter((item, index, all) => all.findIndex((other) => other.title === item.title && other.url === item.url) === index)
     .slice(0, MAX_ITEMS);
-  return {
-    count: links.length,
-    items,
-    metadata,
-  };
+  return { count: links.length, items, metadata };
 }
 
 /** Fetches public, small static HTML pages, following a bounded number of safe redirects. */
@@ -437,14 +347,11 @@ export async function fetchWebsitePage(rawUrl: string, options: { imageIndexes?:
   try {
     let currentUrl = rawUrl;
     for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
-      const { url, address, family } = await checkedUrl(currentUrl);
+      const { url, address, family } = await resolvePublicUrl(currentUrl, "INVALID_WEBSITE_URL", "webpage");
       const result = await downloadHtml(url, address, family);
       if ("html" in result) {
         const data = extractWebsiteHtml(result.html, url, options.searchText, result.truncated ?? false);
         if (options.imageIndexes?.length) {
-          // Fetch exactly the indices referenced by image nodes (up to three). Taking
-          // the first two requested indices used to leave later image nodes without
-          // bytes, even though the URL was present in the widget data.
           const imageItems = [...new Set(options.imageIndexes)].slice(0, 3)
             .map((index) => data.items[index])
             .filter((item) => item !== undefined);

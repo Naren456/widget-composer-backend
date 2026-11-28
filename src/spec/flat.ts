@@ -11,6 +11,18 @@ import {
   type WidgetSpec,
 } from "./widget-spec.js";
 import { DEFAULT_WIDGET_PALETTES, WIDGET_FONT_FAMILIES, WIDGET_THEMES, type WidgetPalette } from "./component-catalog.js";
+import {
+  COLOR_ROLES,
+  SHAPE_TOKENS,
+  SPACING_TOKENS,
+  TYPOGRAPHY_ROLES,
+  resolveColorScheme,
+  type ColorRole,
+  type ShapeRole,
+  type SpacingRole,
+  type TypographyRole,
+} from "./design-tokens.js";
+import { normalizeWidgetDesign } from "./widget-spec-migration.js";
 
 /**
  * The shape the model writes: a flat node list linked by id.
@@ -22,9 +34,9 @@ import { DEFAULT_WIDGET_PALETTES, WIDGET_FONT_FAMILIES, WIDGET_THEMES, type Widg
  */
 
 type FlatNode = { id: string } & (
-  | { type: "column" | "row"; gap?: number; surface?: boolean; radiusDp?: number; paddingDp?: number; children: string[] }
-  | { type: "text"; text: string; style?: "title" | "body" | "caption"; fontSizeDp?: number; weight?: "normal" | "medium" | "bold"; colorToken?: "text" | "muted" | "accent" }
-  | { type: "image"; source: string; alt?: string; imagePrompt?: string; widthDp?: number; heightDp?: number; fit?: "cover" | "contain"; radiusDp?: number }
+  | { type: "column" | "row"; gap?: number; gapRole?: SpacingRole; surface?: boolean; radiusDp?: number; shapeRole?: ShapeRole; paddingDp?: number; paddingRole?: SpacingRole; children: string[] }
+  | { type: "text"; text: string; style?: "title" | "body" | "caption"; typographyRole?: TypographyRole; fontSizeDp?: number; weight?: "normal" | "medium" | "bold"; colorToken?: "text" | "muted" | "accent"; colorRole?: ColorRole }
+  | { type: "image"; source: string; alt?: string; imagePrompt?: string; widthDp?: number; heightDp?: number; fit?: "cover" | "contain"; radiusDp?: number; shapeRole?: ShapeRole }
   | { type: "link"; label: string; urlBinding: string }
   | { type: "clock"; format: "12_hour" | "24_hour"; showDate?: boolean; showSeconds?: boolean }
   | { type: "metric"; label: string; valueBinding: string }
@@ -33,7 +45,7 @@ type FlatNode = { id: string } & (
   | { type: "list"; source: string; maxItems: number }
   | { type: "streak_chart"; source: string }
   | { type: "divider" }
-  | { type: "spacer"; sizeDp: number }
+  | { type: "spacer"; sizeDp: number; sizeRole?: SpacingRole }
   | { type: "button"; label: string; action: AllowedAction }
   | { type: "toggle"; label: string; isOn: boolean; valueBinding: string }
   | { type: "slider"; label: string; minValue: number; maxValue: number; step?: number; valueBinding: string }
@@ -48,6 +60,7 @@ export type FlatSpec = {
   fontFamily: NonNullable<WidgetSpec["presentation"]["fontFamily"]>;
   palette: WidgetPalette;
   themeVariant?: WidgetSpec["presentation"]["themeVariant"];
+  seedColor?: string;
   refreshMinutes: number;
   dataSources: WidgetSpec["dataSources"];
   rootId: string;
@@ -77,6 +90,7 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
     enum: ["mui-light", "mui-dark", "light", "dark"],
     description: "Optional. mui-light/mui-dark apply Material UI surface and accent roles; light/dark keep the palette colors. Defaults to the theme.",
   },
+  seedColor: { type: "string", description: "Optional six-digit hex seed for deriving semantic widget color schemes" },
   palette: obj(["background", "surface", "text", "muted", "accent", "border"], {
     background: { type: "string", description: "Hex color, e.g. #17202A" }, surface: { type: "string" },
     text: { type: "string" }, muted: { type: "string" }, accent: { type: "string" }, border: { type: "string" },
@@ -118,9 +132,12 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
           id: nodeId,
           type: { enum: ["column", "row"] },
           gap: int,
+          gapRole: { enum: Object.keys(SPACING_TOKENS) },
           surface: { type: "boolean", description: "Draw a padded card using the palette surface color" },
           radiusDp: int,
+          shapeRole: { enum: Object.keys(SHAPE_TOKENS) },
           paddingDp: int,
+          paddingRole: { enum: Object.keys(SPACING_TOKENS) },
           children: { type: "array", items: str },
         }),
         obj(["id", "type", "text"], {
@@ -128,9 +145,11 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
           type: { const: "text" },
           text: { type: "string", description: "At most 120 characters; may contain {{binding}} placeholders" },
           style: { enum: ["title", "body", "caption"] },
+          typographyRole: { enum: [...TYPOGRAPHY_ROLES] },
           fontSizeDp: { type: "integer", description: "10-32 dp; keep compact for home-screen readability" },
           weight: { enum: ["normal", "medium", "bold"] },
           colorToken: { enum: ["text", "muted", "accent"] },
+          colorRole: { enum: [...COLOR_ROLES] },
         }),
         obj(["id", "type", "source"], {
           id: nodeId,
@@ -142,6 +161,7 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
           heightDp: { type: "integer", description: "24-240 dp; use 60-120 for a compact hero image" },
           fit: { enum: ["cover", "contain"] },
           radiusDp: { type: "integer", description: "0-24 dp corner radius" },
+          shapeRole: { enum: Object.keys(SHAPE_TOKENS) },
         }),
         obj(["id", "type", "label", "urlBinding"], {
           id: nodeId,
@@ -190,7 +210,12 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
           source: { type: "string", description: "GitHub contribution_streak data source id" },
         }),
         obj(["id", "type"], { id: nodeId, type: { const: "divider" } }),
-        obj(["id", "type", "sizeDp"], { id: nodeId, type: { const: "spacer" }, sizeDp: int }),
+        obj(["id", "type", "sizeDp"], {
+          id: nodeId,
+          type: { const: "spacer" },
+          sizeDp: int,
+          sizeRole: { enum: Object.keys(SPACING_TOKENS) },
+        }),
         obj(["id", "type", "label", "action"], {
           id: nodeId,
           type: { const: "button" },
@@ -279,12 +304,25 @@ export function toTree(flat: FlatSpec): { ok: true; spec: WidgetSpec } | { ok: f
   const root = build(flat.rootId, []);
   if (issues.length > 0 || !root) return { ok: false, issues };
 
+  const seedColor = flat.seedColor ?? flat.palette.accent;
   return {
     ok: true,
     spec: {
       schemaVersion: SCHEMA_VERSION,
       name: flat.name,
-      presentation: { theme: flat.theme, fontFamily: flat.fontFamily, palette: flat.palette, refreshMinutes: flat.refreshMinutes, themeVariant: flat.themeVariant },
+      presentation: {
+        theme: flat.theme,
+        fontFamily: flat.fontFamily,
+        palette: flat.palette,
+        refreshMinutes: flat.refreshMinutes,
+        themeVariant: flat.themeVariant,
+        designSystem: "material3-expressive",
+        seedColor,
+        colorSchemes: {
+          light: resolveColorScheme("light", { seedColor, legacyPalette: flat.palette }),
+          dark: resolveColorScheme("dark", { seedColor, legacyPalette: flat.palette }),
+        },
+      },
       dataSources: flat.dataSources,
       root,
     },
@@ -293,6 +331,7 @@ export function toTree(flat: FlatSpec): { ok: true; spec: WidgetSpec } | { ok: f
 
 /** The inverse, so an edit can show the model the current widget in its own format. */
 export function toFlat(spec: WidgetSpec): FlatSpec {
+  const design = normalizeWidgetDesign(spec);
   const nodes: FlatNode[] = [];
   let next = 0;
   const walk = (node: WidgetNode): string => {
@@ -308,14 +347,15 @@ export function toFlat(spec: WidgetSpec): FlatSpec {
     }
     return id;
   };
-  const rootId = walk(spec.root);
+  const rootId = walk(design.root);
   return {
     unsupported: null,
     name: spec.name,
     theme: spec.presentation.theme,
     fontFamily: spec.presentation.fontFamily ?? "sans",
-    palette: spec.presentation.palette ?? DEFAULT_WIDGET_PALETTES[spec.presentation.theme === "light" ? "light" : "dark"],
+    palette: design.palette,
     themeVariant: spec.presentation.themeVariant,
+    seedColor: design.seedColor,
     refreshMinutes: spec.presentation.refreshMinutes,
     dataSources: spec.dataSources,
     rootId,

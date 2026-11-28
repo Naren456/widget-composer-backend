@@ -23,10 +23,11 @@ const REVIEW_SCHEMA = {
 
 const REVIEW_SYSTEM = `You are WidgetComposer's widget design reviewer. Review a validated widget specification for quality before a user places it on their Android home screen. Return only the requested JSON.
 
-Assess the design from its structure and text, not from a screenshot: you cannot claim to have seen or rendered pixels. Check one clear primary purpose, compact glanceability, content hierarchy, likely clipping at small widget sizes, excessive density, image usage and accessible labels, useful actions, binding/data coherence, font choice, palette cohesion and contrast, card/surface use, and whether the layout can be understood quickly. The actual target can vary by launcher, so phrase fit concerns as likely risks, not certain pixel measurements.
+Assess the design from its structure and text, not from a screenshot: you cannot claim to have seen or rendered pixels. Check one clear primary purpose, compact glanceability, visual hierarchy, alignment, spacing, likely clipping at small widget sizes, excessive density, image sizing and accessible labels, useful supported actions, binding/data coherence, font choice, palette cohesion and contrast, and whether shapes, badges, and surfaces improve the composition or add clutter. Toggle/slider/chip nodes are visual indicators in the current engine, not state-changing controls; flag claims or labels that imply unsupported interaction. The actual target can vary by launcher, so phrase fit concerns as likely risks, not certain pixel measurements.
 
 Use these limits and supported nodes:
 - Maximum ${LIMITS.maxNodes} nodes and depth ${LIMITS.maxDepth}; the app has small, medium, and large placement options.
+- WidgetSpec v12 supports five decorative shapes (circle, square, rounded rectangle, pill, line) and tone badges (neutral, info, success, warning, danger); evaluate whether each has a clear visual or semantic purpose.
 - Font families: ${WIDGET_FONT_FAMILIES.join(", ")}; themes: ${WIDGET_THEMES.join(", ")}.
 ${COMPONENT_CATALOG.map(({ type, description }) => `- ${type}: ${description}`).join("\n")}
 

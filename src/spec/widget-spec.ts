@@ -2,6 +2,17 @@ import { z } from "zod";
 import { isIP } from "node:net";
 import { COMPONENT_CATALOG, WIDGET_FONT_FAMILIES, WIDGET_THEMES, type WidgetPalette } from "./component-catalog.js";
 import { CONNECTORS, DEVICE_METRICS, GITHUB_QUERIES, NEWS_QUERIES, WEBSITE_QUERIES } from "./provider-catalog.js";
+import {
+  COLOR_ROLES,
+  TYPOGRAPHY_ROLES,
+  SHAPE_TOKENS,
+  SPACING_TOKENS,
+  type ColorRole,
+  type SemanticColorScheme,
+  type ShapeRole,
+  type SpacingRole,
+  type TypographyRole,
+} from "./design-tokens.js";
 export { CONNECTORS, DEVICE_METRICS, GITHUB_QUERIES, NEWS_QUERIES, WEBSITE_QUERIES } from "./provider-catalog.js";
 
 /**
@@ -13,8 +24,8 @@ export { CONNECTORS, DEVICE_METRICS, GITHUB_QUERIES, NEWS_QUERIES, WEBSITE_QUERI
  * Change the shape only by adding a new schemaVersion; stored versions are immutable.
  */
 
-export const SCHEMA_VERSION = 10;
-export const SUPPORTED_SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const SCHEMA_VERSION = 12;
+export const SUPPORTED_SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
 export const LIMITS = {
   maxDepth: 6,
@@ -51,11 +62,11 @@ export type AllowedAction =
   | { type: "lock_screen" };
 
 export type WidgetNode =
-  | { type: "column" | "row"; gap?: number; surface?: boolean; radiusDp?: number; paddingDp?: number; children: WidgetNode[] }
+  | { type: "column" | "row"; gap?: number; gapRole?: SpacingRole; surface?: boolean; radiusDp?: number; shapeRole?: ShapeRole; paddingDp?: number; paddingRole?: SpacingRole; children: WidgetNode[] }
   /** Text may contain {{binding}} placeholders, e.g. "{{prs.count}} open". */
-  | { type: "text"; text: string; style?: "title" | "body" | "caption"; fontSizeDp?: number; weight?: "normal" | "medium" | "bold"; colorToken?: "text" | "muted" | "accent" }
+  | { type: "text"; text: string; style?: "title" | "body" | "caption"; typographyRole?: TypographyRole; fontSizeDp?: number; weight?: "normal" | "medium" | "bold"; colorToken?: "text" | "muted" | "accent"; colorRole?: ColorRole }
   /** An image supplied by a website data source, never an arbitrary spec URL. */
-  | { type: "image"; source: string; alt?: string; imagePrompt?: string; widthDp?: number; heightDp?: number; fit?: "cover" | "contain"; radiusDp?: number }
+  | { type: "image"; source: string; alt?: string; imagePrompt?: string; widthDp?: number; heightDp?: number; fit?: "cover" | "contain"; radiusDp?: number; shapeRole?: ShapeRole }
   /** A short label that opens a URL supplied by connector data. */
   | { type: "link"; label: string; urlBinding: string }
   /** Native TextClock; uses the device's current local time and updates independently. */
@@ -69,14 +80,16 @@ export type WidgetNode =
   /** GitHub contribution heatmap plus current and longest streak summary. */
   | { type: "streak_chart"; source: string }
   | { type: "divider" }
-  | { type: "spacer"; sizeDp: number }
+  | { type: "spacer"; sizeDp: number; sizeRole?: SpacingRole }
   | { type: "button"; label: string; action: AllowedAction }
   /** A binary toggle switch. */
   | { type: "toggle"; label: string; isOn: boolean; valueBinding: string }
   /** A range slider control. */
   | { type: "slider"; label: string; minValue: number; maxValue: number; step?: number; valueBinding: string }
   /** A selection chip. */
-  | { type: "chip"; label: string; isSelected: boolean; valueBinding: string };
+  | { type: "chip"; label: string; isSelected: boolean; valueBinding: string }
+  | { type: "shape"; shape: "circle" | "square" | "rounded_rectangle" | "pill" | "line"; colorToken?: "background" | "surface" | "text" | "muted" | "accent" | "border"; widthDp: number; heightDp: number }
+  | { type: "badge"; label: string; tone: "neutral" | "info" | "success" | "warning" | "danger" };
 
 export type WidgetSpec = {
   schemaVersion: (typeof SUPPORTED_SCHEMA_VERSIONS)[number];
@@ -88,6 +101,9 @@ export type WidgetSpec = {
     /** Material Design theme variant mapping (optional). */
     themeVariant?: "mui-light" | "mui-dark" | "light" | "dark";
     palette?: WidgetPalette;
+    designSystem?: "material3-expressive";
+    seedColor?: string;
+    colorSchemes?: Readonly<Record<"light" | "dark", SemanticColorScheme>>;
     /** A preference: Android decides when background refresh actually runs. */
     refreshMinutes: number;
     backgroundImageAssetId?: string;
@@ -103,6 +119,13 @@ const dp = z.number().int().min(0).max(64);
 const imageDp = z.number().int().min(24).max(240);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a six digit hex color, such as #AABBCC");
 export const widgetPaletteSchema = z.object({ background: color, surface: color, text: color, muted: color, accent: color, border: color }).strict();
+export const semanticColorSchemeSchema: z.ZodType<SemanticColorScheme> = z.object(
+  Object.fromEntries(COLOR_ROLES.map((role) => [role, color])),
+).strict();
+const colorSchemesSchema = z.object({
+  light: semanticColorSchemeSchema,
+  dark: semanticColorSchemeSchema,
+}).strict();
 
 export const widgetActionSchema: z.ZodType<AllowedAction> = z.discriminatedUnion("type", [
   z.object({ type: z.literal("open_url"), urlBinding: z.string().max(80) }).strict(),
@@ -113,20 +136,33 @@ export const widgetActionSchema: z.ZodType<AllowedAction> = z.discriminatedUnion
 
 export const nodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
-    z.object({ type: z.enum(["column", "row"]), gap: dp.optional(), surface: z.boolean().optional(), radiusDp: z.number().int().min(0).max(24).optional(), paddingDp: z.number().int().min(0).max(24).optional(), children: z.array(nodeSchema).min(1).max(12) }).strict(),
+    z.object({
+      type: z.enum(["column", "row"]),
+      gap: dp.optional(),
+      gapRole: z.enum(Object.keys(SPACING_TOKENS) as [SpacingRole, ...SpacingRole[]]).optional(),
+      surface: z.boolean().optional(),
+      radiusDp: z.number().int().min(0).max(24).optional(),
+      shapeRole: z.enum(Object.keys(SHAPE_TOKENS) as [ShapeRole, ...ShapeRole[]]).optional(),
+      paddingDp: z.number().int().min(0).max(24).optional(),
+      paddingRole: z.enum(Object.keys(SPACING_TOKENS) as [SpacingRole, ...SpacingRole[]]).optional(),
+      children: z.array(nodeSchema).min(1).max(12),
+    }).strict(),
     z
       .object({
         type: z.literal("text"),
         text: z.string().min(1).max(LIMITS.maxTextLength),
         style: z.enum(["title", "body", "caption"]).optional(),
+        typographyRole: z.enum(TYPOGRAPHY_ROLES).optional(),
         fontSizeDp: z.number().int().min(10).max(32).optional(),
         weight: z.enum(["normal", "medium", "bold"]).optional(),
         colorToken: z.enum(["text", "muted", "accent"]).optional(),
+        colorRole: z.enum(COLOR_ROLES).optional(),
       })
       .strict(),
     z.object({
       type: z.literal("image"), source: z.string().max(80), alt: z.string().max(120).optional(), imagePrompt: z.string().max(600).optional(),
       widthDp: imageDp.optional(), heightDp: imageDp.optional(), fit: z.enum(["cover", "contain"]).optional(), radiusDp: z.number().int().min(0).max(24).optional(),
+      shapeRole: z.enum(Object.keys(SHAPE_TOKENS) as [ShapeRole, ...ShapeRole[]]).optional(),
     }).strict(),
     z.object({ type: z.literal("link"), label: z.string().min(1).max(LIMITS.maxLabelLength), urlBinding: z.string().max(80) }).strict(),
     z.object({
@@ -143,11 +179,23 @@ export const nodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
     z.object({ type: z.literal("list"), source: sourceId, maxItems: z.number().int().min(1).max(LIMITS.maxListItems) }).strict(),
     z.object({ type: z.literal("streak_chart"), source: sourceId }).strict(),
     z.object({ type: z.literal("divider") }).strict(),
-    z.object({ type: z.literal("spacer"), sizeDp: z.number().int().min(1).max(64) }).strict(),
+    z.object({
+      type: z.literal("spacer"),
+      sizeDp: z.number().int().min(1).max(64),
+      sizeRole: z.enum(Object.keys(SPACING_TOKENS) as [SpacingRole, ...SpacingRole[]]).optional(),
+    }).strict(),
     z.object({ type: z.literal("button"), label: z.string().min(1).max(LIMITS.maxLabelLength), action: widgetActionSchema }).strict(),
     z.object({ type: z.literal("toggle"), label: z.string().min(1).max(LIMITS.maxLabelLength), isOn: z.boolean(), valueBinding: z.string().max(80) }).strict(),
     z.object({ type: z.literal("slider"), label: z.string().min(1).max(LIMITS.maxLabelLength), minValue: z.number().int().min(0), maxValue: z.number().int().max(1000000), step: z.number().int().optional(), valueBinding: z.string().max(80) }).strict(),
     z.object({ type: z.literal("chip"), label: z.string().min(1).max(LIMITS.maxLabelLength), isSelected: z.boolean(), valueBinding: z.string().max(80) }).strict(),
+    z.object({
+      type: z.literal("shape"),
+      shape: z.enum(["circle", "square", "rounded_rectangle", "pill", "line"]),
+      colorToken: z.enum(["background", "surface", "text", "muted", "accent", "border"]).optional(),
+      widthDp: z.number().int().min(1).max(240),
+      heightDp: z.number().int().min(1).max(240),
+    }).strict(),
+    z.object({ type: z.literal("badge"), label: z.string().min(1).max(LIMITS.maxLabelLength), tone: z.enum(["neutral", "info", "success", "warning", "danger"]) }).strict(),
   ]),
 );
 
@@ -160,7 +208,7 @@ export const specSchema: z.ZodType<WidgetSpec> = z
   .object({
     schemaVersion: z.union([
       z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5),
-      z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(SCHEMA_VERSION),
+      z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11), z.literal(SCHEMA_VERSION),
     ]),
     name: z.string().trim().min(1).max(LIMITS.maxNameLength),
     presentation: z
@@ -169,6 +217,9 @@ export const specSchema: z.ZodType<WidgetSpec> = z
         fontFamily: z.enum(WIDGET_FONT_FAMILIES).optional(),
         themeVariant: z.enum(["mui-light", "mui-dark", "light", "dark"]).optional(),
         palette: widgetPaletteSchema.optional(),
+        designSystem: z.literal("material3-expressive").optional(),
+        seedColor: color.optional(),
+        colorSchemes: colorSchemesSchema.optional(),
         refreshMinutes: z.number().int().min(15).max(1440),
         backgroundImageAssetId: z.uuid().optional(),
         minWidthDp: z.number().int().min(40).max(600).optional(),
@@ -184,6 +235,37 @@ export const specSchema: z.ZodType<WidgetSpec> = z
   })
   .strict()
   .superRefine((spec, ctx) => {
+    if (spec.schemaVersion >= 11 && !spec.presentation.designSystem) {
+      ctx.addIssue({ code: "custom", path: ["presentation", "designSystem"], message: "designSystem is required by WidgetSpec v11" });
+    }
+    const usesV12Components = (node: WidgetNode): boolean =>
+      node.type === "shape" || node.type === "badge" ||
+      ((node.type === "column" || node.type === "row") && node.children.some(usesV12Components));
+    if (spec.schemaVersion < 12 && usesV12Components(spec.root)) {
+      ctx.addIssue({ code: "custom", path: ["root"], message: "shape and badge components require WidgetSpec v12" });
+    }
+    if (spec.schemaVersion >= 11 && !spec.presentation.colorSchemes) {
+      ctx.addIssue({ code: "custom", path: ["presentation", "colorSchemes"], message: "semantic color schemes are required by WidgetSpec v11" });
+    }
+    if (spec.schemaVersion < 11 && (
+      spec.presentation.designSystem !== undefined ||
+      spec.presentation.seedColor !== undefined ||
+      spec.presentation.colorSchemes !== undefined
+    )) {
+      ctx.addIssue({ code: "custom", path: ["presentation"], message: "semantic design tokens require WidgetSpec v11" });
+    }
+    const usesV11NodeTokens = (node: WidgetNode): boolean => {
+      if (node.type === "column" || node.type === "row") {
+        return node.gapRole !== undefined || node.shapeRole !== undefined || node.paddingRole !== undefined ||
+          usesV11NodeTokens(node.children[0]) || node.children.slice(1).some(usesV11NodeTokens);
+      }
+      if (node.type === "text") return node.typographyRole !== undefined || node.colorRole !== undefined;
+      if (node.type === "image") return node.shapeRole !== undefined;
+      return node.type === "spacer" && node.sizeRole !== undefined;
+    };
+    if (spec.schemaVersion < 11 && usesV11NodeTokens(spec.root)) {
+      ctx.addIssue({ code: "custom", path: ["root"], message: "semantic node tokens require WidgetSpec v11" });
+    }
     if (spec.schemaVersion >= 10) {
       for (const source of spec.dataSources) {
         if (source.connector === "github" && !source.user) {
@@ -228,26 +310,6 @@ export const specSchema: z.ZodType<WidgetSpec> = z
     }
     if (spec.schemaVersion < 9 && spec.presentation.backgroundImageAssetId !== undefined) {
       ctx.addIssue({ code: "custom", path: ["presentation", "backgroundImageAssetId"], message: "widget background images require WidgetSpec v9" });
-    }
-    if (spec.presentation.palette) {
-      const palette = spec.presentation.palette;
-      const luminance = (hex: string) => {
-        const channel = (start: number) => {
-          const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-      };
-      const contrast = (a: string, b: string) => {
-        const [bright, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-        return (bright + 0.05) / (dark + 0.05);
-      };
-      if (contrast(palette.text, palette.background) < 4.5 || contrast(palette.text, palette.surface) < 4.5) {
-        ctx.addIssue({ code: "custom", path: ["presentation", "palette"], message: "text color needs at least 4.5:1 contrast against background and surface" });
-      }
-      if (contrast(palette.muted, palette.background) < 3 || contrast(palette.accent, palette.background) < 3) {
-        ctx.addIssue({ code: "custom", path: ["presentation", "palette"], message: "muted and accent colors need at least 3:1 contrast against the background" });
-      }
     }
     if (spec.schemaVersion !== 1) return;
     if (spec.dataSources.some((source) => source.connector !== "github")) {
@@ -382,6 +444,9 @@ export function checkSpec(spec: WidgetSpec, supportedNodes: ReadonlySet<string> 
       case "button":
         checkTemplate(node.label, `${path}.label`);
         if (node.action.type === "open_url") checkBinding(node.action.urlBinding, `${path}.action.urlBinding`, { urlOnly: true });
+        break;
+      case "badge":
+        checkTemplate(node.label, `${path}.label`);
         break;
     }
   };
