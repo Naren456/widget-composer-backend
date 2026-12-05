@@ -25,6 +25,8 @@ export function buildApp(deps: Deps) {
   // Only widget generation accepts a reference image; keep other JSON endpoints small.
   app.use("/v1/widgets/generate", express.json({ limit: "5mb" }));
   app.use(express.json({ limit: "64kb" }));
+  // Apple posts the OAuth result back to the web callback as a form.
+  app.use(express.urlencoded({ extended: false, limit: "16kb" }));
 
   app.use(routes(deps));
 

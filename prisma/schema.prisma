@@ -1,5 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // `native` keeps local runs fast; Vercel Functions run on Amazon Linux (rhel-openssl-3.0.x).
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -9,14 +11,31 @@ datasource db {
 
 model User {
   id             String             @id @db.Uuid
+  googleSub      String?            @unique @map("google_sub")
+  appleSub       String?            @unique @map("apple_sub")
   createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   refreshTokens  RefreshToken[]
   generationRuns GenerationRun[]
   widgets        Widget[]
   instances      WidgetInstance[]
   imageAssets    WidgetImageAsset[]
+  codeSnippets   CodeSnippet[]
 
   @@map("users")
+}
+
+model CodeSnippet {
+  id        String   @id @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String
+  language  String
+  code      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt(sort: Desc)], map: "code_snippets_user")
+  @@map("code_snippets")
 }
 
 model RefreshToken {

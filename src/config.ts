@@ -38,6 +38,15 @@ const schema = z.object({
 
   /** Signs access tokens. */
   SESSION_SECRET: key32,
+  /** Google OAuth client ID used as the accepted ID-token audience. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+
+  /** iOS bundle ID, the audience of identity tokens from native Sign in with Apple. */
+  APPLE_CLIENT_ID: z.string().optional(),
+  /** Apple Service ID, the audience of identity tokens from the web sign-in flow. */
+  APPLE_SERVICE_ID: z.string().optional(),
+  /** Where the Apple web callback sends the app back to, with the session in the fragment. */
+  APPLE_APP_REDIRECT_URL: z.string().default("web2widgets://auth/apple"),
 
   /** NVIDIA API (OpenAI-compatible) used through LangChain for widget generation. */
   NVIDIA_API_KEY: z.string().optional(),

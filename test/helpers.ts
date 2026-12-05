@@ -10,6 +10,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { buildApp } from "../src/app.js";
 import { type Config, loadConfig } from "../src/config.js";
+import { type AppleTokenVerifier, type GoogleTokenVerifier } from "../src/deps.js";
 import { type GitHubApi } from "../src/modules/connectors/connector.js";
 import { type ImageDescriber } from "../src/modules/generation/image-description.js";
 import { type LlmProvider, type LlmReply } from "../src/modules/generation/llm.js";
@@ -136,6 +137,8 @@ export async function startServer(opts: {
   llm?: LlmProvider | null;
   imageDescriber?: ImageDescriber | null;
   github?: GitHubApi;
+  googleTokenVerifier?: GoogleTokenVerifier;
+  appleTokenVerifier?: AppleTokenVerifier;
   config?: Config;
 } = {}): Promise<TestServer> {
   const db = await testDb();
@@ -146,6 +149,8 @@ export async function startServer(opts: {
     llm: opts.llm ?? null,
     imageDescriber: opts.imageDescriber ?? null,
     github: opts.github ?? emptyGitHub,
+    googleTokenVerifier: opts.googleTokenVerifier ?? (async () => null),
+    appleTokenVerifier: opts.appleTokenVerifier ?? (async () => null),
   });
   const server = app.listen(0);
   await new Promise((r) => server.once("listening", r));

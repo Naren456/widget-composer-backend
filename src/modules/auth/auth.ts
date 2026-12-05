@@ -3,25 +3,29 @@ import { type NextFunction, type Request, type Response } from "express";
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import {
+  attachAppleSub,
+  attachGoogleSub,
   createRefreshToken,
   createUser,
   findRefreshToken,
+  findUserByAppleSub,
+  findUserByGoogleSub,
   revokeRefreshToken,
   revokeUserRefreshTokens,
+  upsertAppleUser,
+  upsertGoogleUser,
 } from "../../repositories/auth.repository.js";
 import { randomToken, safeEqual, sha256, sign } from "../../lib/crypto.js";
 import { HttpError } from "../../lib/errors.js";
 
 /**
- * Anonymous device accounts. There is no sign-in provider yet, so a first launch
- * creates a user and returns:
+ * Device accounts can start anonymously or sign in with a provider. A session returns:
  *   - an access token: `v1.<userId>.<expiry>.<hmac>`, valid one hour, sent as a Bearer;
  *   - a refresh token: opaque, stored only as a hash, rotated on every use.
  * Presenting an already-used refresh token revokes all of that user's sessions, since
  * it means a copy of the token is in someone else's hands.
  *
- * A sign-in provider later attaches to the same `users` row; every ownership check
- * already keys on `user_id`.
+ * Provider identities attach to the same `users` row, so widget ownership stays put.
  */
 
 const ACCESS_TTL_S = 60 * 60;
@@ -58,6 +62,84 @@ async function newSession(db: PrismaClient | Prisma.TransactionClient, secret: B
 export async function createDeviceUser(db: PrismaClient, secret: Buffer): Promise<Session> {
   const userId = randomUUID();
   await createUser(db, userId);
+  return newSession(db, secret, userId);
+}
+
+export async function signInWithGoogle(
+  db: PrismaClient,
+  secret: Buffer,
+  googleSub: string,
+  currentUserId?: string,
+): Promise<Session> {
+  let userId: string;
+
+  try {
+    userId = await db.$transaction(async (tx) => {
+      if (!currentUserId) {
+        const user = await upsertGoogleUser(tx, randomUUID(), googleSub);
+        return user.id;
+      }
+
+      const existingUser = await findUserByGoogleSub(tx, googleSub);
+      if (existingUser) {
+        if (existingUser.id !== currentUserId) {
+          throw new HttpError(409, "GOOGLE_ACCOUNT_IN_USE", "This Google account is linked to another account.");
+        }
+        return currentUserId;
+      }
+
+      const linked = await attachGoogleSub(tx, currentUserId, googleSub);
+      if (linked.count === 0) {
+        throw new HttpError(409, "GOOGLE_ACCOUNT_IN_USE", "This account already has a different Google account linked.");
+      }
+      return currentUserId;
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new HttpError(409, "GOOGLE_ACCOUNT_IN_USE", "This Google account is linked to another account.");
+    }
+    throw error;
+  }
+
+  return newSession(db, secret, userId);
+}
+
+export async function signInWithApple(
+  db: PrismaClient,
+  secret: Buffer,
+  appleSub: string,
+  currentUserId?: string,
+): Promise<Session> {
+  let userId: string;
+
+  try {
+    userId = await db.$transaction(async (tx) => {
+      if (!currentUserId) {
+        const user = await upsertAppleUser(tx, randomUUID(), appleSub);
+        return user.id;
+      }
+
+      const existingUser = await findUserByAppleSub(tx, appleSub);
+      if (existingUser) {
+        if (existingUser.id !== currentUserId) {
+          throw new HttpError(409, "APPLE_ACCOUNT_IN_USE", "This Apple account is linked to another account.");
+        }
+        return currentUserId;
+      }
+
+      const linked = await attachAppleSub(tx, currentUserId, appleSub);
+      if (linked.count === 0) {
+        throw new HttpError(409, "APPLE_ACCOUNT_IN_USE", "This account already has a different Apple account linked.");
+      }
+      return currentUserId;
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new HttpError(409, "APPLE_ACCOUNT_IN_USE", "This Apple account is linked to another account.");
+    }
+    throw error;
+  }
+
   return newSession(db, secret, userId);
 }
 

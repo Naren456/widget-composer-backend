@@ -24,9 +24,12 @@ npm test                         # runs against in-process PGlite
 | `LLM_PROVIDER` | `nvidia` (default) or `openrouter` |
 | `NVIDIA_API_KEY` / `NVIDIA_MODEL` | Required for NVIDIA generation |
 | `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | Required for OpenRouter generation |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID; required to enable Google sign-in |
 | `SEARXNG_URL` | `http://127.0.0.1:8080` — start with `docker compose up -d searxng` |
 
 No key → generation returns 503; previews use sample data. GitHub data is public (no key needed).
+
+Google sign-in uses the OAuth client ID configured in `GOOGLE_CLIENT_ID`. Send `{ "idToken": "..." }` to `/v1/auth/google`. Include an existing app access token to link Google to that account; without one, the API finds or creates an account using Google's verified subject ID.
 
 ## API Routes
 
@@ -35,6 +38,7 @@ All `/v1` routes (except auth) require `Authorization: Bearer <accessToken>`.
 | Method | Path | Purpose |
 |--------|------|---------|
 | POST | `/v1/auth/device` | Anonymous account → tokens |
+| POST | `/v1/auth/google` | Google ID token → app session |
 | POST | `/v1/auth/refresh` | Rotate refresh token |
 | POST | `/v1/widgets/generate` | Prompt → widget spec |
 | POST | `/v1/widgets/validate` | Validate a spec |
