@@ -1,9 +1,11 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import swaggerUi from "swagger-ui-express";
 
 import { type Deps } from "./deps.js";
 import { errorHandler } from "./lib/errors.js";
 import { devLog } from "./lib/logger.js";
 import { routes } from "./routes.js";
+import swaggerDocument from "./swagger/spec.openapi.json" with { type: "json" };
 
 export type { Deps };
 
@@ -29,6 +31,9 @@ export function buildApp(deps: Deps) {
   app.use(express.urlencoded({ extended: false, limit: "16kb" }));
 
   app.use(routes(deps));
+
+  // Swagger UI at the root route.
+  app.use("/", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
   // Handle unknown routes
   app.use((_req, res) => {
