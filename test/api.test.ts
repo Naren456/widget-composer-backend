@@ -153,6 +153,23 @@ describe("generation", () => {
     await s.close();
   });
 
+  test("repairs a structurally valid draft when its text palette fails contrast checks", async () => {
+    const lowContrast = JSON.parse(flatOf(sampleSpec()));
+    lowContrast.palette.text = "#242321";
+    lowContrast.palette.muted = "#242321";
+    const llm = scriptedLlm([JSON.stringify(lowContrast), flatOf(sampleSpec())]);
+    const s = await startServer({ llm });
+    const { accessToken } = await s.signUp();
+
+    const res = await s.request("/v1/widgets/generate", { token: accessToken, body: { prompt: "My open pull requests" } });
+    assert.equal(res.status, 200);
+    assert.equal(llm.sent.length, 2);
+    assert.match(llm.sent[1], /contrast is/);
+    const run = await s.db.generationRun.findMany({ select: { status: true, attempts: true } }).then((runs) => runs[0]);
+    assert.deepEqual(run, { status: "succeeded", attempts: 2 });
+    await s.close();
+  });
+
   test("gives up after three invalid replies and reports the issues", async () => {
     const s = await startServer({ llm: scriptedLlm(["not json"]) });
     const { accessToken } = await s.signUp();
