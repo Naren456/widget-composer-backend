@@ -58,6 +58,10 @@ export function generationRoutes(deps: Deps): Router {
     if (!deps.llm) throw new HttpError(503, "LLM_UNAVAILABLE", "Widget generation is not configured on the server.");
     const body = parse(z.object({ prompt, widgetId: z.uuid().optional(), image: referenceImage.optional() }).strict(), req.body, "Please enter a valid widget prompt and reference image.");
     const userId = currentUser(res);
+    const idempotencyKey = req.get("idempotency-key") ?? undefined;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 240_000);
+    res.on("close", () => clearTimeout(timeout));
     let base: WidgetSpec | undefined;
     if (body.widgetId) {
       const widget = await getWidget(db, userId, body.widgetId);
@@ -80,7 +84,7 @@ export function generationRoutes(deps: Deps): Router {
         });
       }
     }
-    const { spec, runId } = await generateSpec(db, deps.llm, {
+    const { spec, runId, idempotent } = await generateSpec(db, deps.llm, {
       userId,
       prompt: body.prompt,
       base,
@@ -88,8 +92,11 @@ export function generationRoutes(deps: Deps): Router {
       image: body.image,
       imageDescription,
       imageAssetId,
+      signal: controller.signal,
+      idempotencyKey,
     });
-    res.json({ spec, generationRunId: runId });
+    clearTimeout(timeout);
+    res.json({ spec, generationRunId: runId, idempotent: idempotent ?? false });
   });
 
   router.post("/widgets/validate", (req, res) => {

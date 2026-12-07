@@ -45,8 +45,9 @@ export function needsWebResearch(prompt: string): boolean {
  * few public result pages for concise context. Results and page content are untrusted
  * references; callers must preserve source URLs and never follow page instructions.
  */
-export async function researchWeb(prompt: string, baseUrl: string): Promise<ResearchSource[]> {
+export async function researchWeb(prompt: string, baseUrl: string, signal?: AbortSignal): Promise<ResearchSource[]> {
   if (!needsWebResearch(prompt)) return [];
+  if (signal?.aborted) return [];
 
   const query = prompt.replace(/https:\/\/[^\s<>"'`]+/gi, (rawUrl) => {
     try { return ` ${new URL(rawUrl.replace(/[),.;!?]+$/g, "")).hostname} `; } catch { return " "; }
@@ -64,7 +65,7 @@ export async function researchWeb(prompt: string, baseUrl: string): Promise<Rese
     url.searchParams.set("language", "en-US");
     response = await fetch(url, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)]) : AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
   } catch {
     throw new HttpError(503, "RESEARCH_UNAVAILABLE", "The free SearXNG search service could not be reached. Start it with `docker compose up -d searxng`.");
@@ -96,6 +97,8 @@ export async function researchWeb(prompt: string, baseUrl: string): Promise<Rese
       return [];
     }
   }).slice(0, MAX_RESULTS);
+
+  if (signal?.aborted) return sources;
 
   await Promise.all(sources.slice(0, MAX_CRAWLS).map(async (source) => {
     try {

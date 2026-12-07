@@ -5,6 +5,7 @@ import { HttpError } from "../../lib/errors.js";
 import {
   createTemporaryImageAsset,
   deleteExpiredImageAssets,
+  deleteOwnedImageAsset,
   findAvailableImageAssets,
   retainOwnedImageAssets,
 } from "../../repositories/image-assets.repository.js";
@@ -58,4 +59,10 @@ export async function loadSpecImages(db: PrismaClient, userId: string, spec: Wid
     };
   }
   return data;
+}
+
+/** Best-effort cleanup of an orphaned temporary image asset when generation fails. */
+export async function deleteWidgetImage(db: PrismaClient, userId: string, assetId: string): Promise<void> {
+  const id = assetId.replace(/^asset_/, "");
+  await deleteOwnedImageAsset(db, userId, id);
 }

@@ -32,9 +32,11 @@ export function buildApp(deps: Deps) {
 
   app.use(routes(deps));
 
-  // Swagger UI at the root route.
-  app.use("/", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
-
+  // Swagger UI at the root route. `setup` only answers the exact path `/` so
+  // unknown paths still fall through to the 404 handler; `serve` handles static assets.
+  app.get("/", (_req, res) => res.redirect(302, "/docs"));
+  app.use("/docs", swaggerUi.serve);
+  app.get("/docs", swaggerUi.setup(swaggerDocument, { swaggerUrl: "/docs/swagger.json" }));
   // Handle unknown routes
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found." } });

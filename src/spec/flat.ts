@@ -5,6 +5,7 @@ import {
   NEWS_QUERIES,
   WEBSITE_QUERIES,
   ITEM_FIELDS,
+  LIMITS,
   SCHEMA_VERSION,
   type SpecIssue,
   type WidgetNode,
@@ -99,6 +100,7 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
   dataSources: {
     type: "array",
     description: "At most 3. Each must be used by at least one node.",
+    maxItems: LIMITS.maxDataSources,
     items: {
       anyOf: [
         obj(["id", "connector", "query", "user"], {
@@ -126,6 +128,7 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
   nodes: {
     type: "array",
     description: "Every node exactly once; containers reference children by id.",
+    maxItems: LIMITS.maxNodes,
     items: {
       anyOf: [
         obj(["id", "type", "children"], {
@@ -138,12 +141,12 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
           shapeRole: { enum: Object.keys(SHAPE_TOKENS) },
           paddingDp: int,
           paddingRole: { enum: Object.keys(SPACING_TOKENS) },
-          children: { type: "array", items: str },
+          children: { type: "array", items: str, maxItems: 12 },
         }),
         obj(["id", "type", "text"], {
           id: nodeId,
           type: { const: "text" },
-          text: { type: "string", description: "At most 120 characters; may contain {{binding}} placeholders" },
+          text: { type: "string", maxLength: LIMITS.maxTextLength, description: "At most 120 characters; may contain {{binding}} placeholders" },
           style: { enum: ["title", "body", "caption"] },
           typographyRole: { enum: [...TYPOGRAPHY_ROLES] },
           fontSizeDp: { type: "integer", description: "10-32 dp; keep compact for home-screen readability" },
@@ -157,8 +160,8 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
           source: { type: "string", description: "Plain website image binding such as site.items[0].imageUrl (no {{ }} wrapper) or attached_image when using the user's uploaded image as content" },
           alt: { type: "string", description: "Short accessible description" },
           imagePrompt: { type: "string", description: "Optional description when the image is a user-uploaded asset; keep it brief and descriptive" },
-          widthDp: { type: "integer", description: "24-240 dp; use 110-180 for a compact hero image" },
-          heightDp: { type: "integer", description: "24-240 dp; use 60-120 for a compact hero image" },
+          widthDp: { type: "integer", minimum: 24, maximum: 240, description: "24-240 dp; use 110-180 for a compact hero image" },
+          heightDp: { type: "integer", minimum: 24, maximum: 240, description: "24-240 dp; use 60-120 for a compact hero image" },
           fit: { enum: ["cover", "contain"] },
           radiusDp: { type: "integer", description: "0-24 dp corner radius" },
           shapeRole: { enum: Object.keys(SHAPE_TOKENS) },
@@ -166,7 +169,7 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
         obj(["id", "type", "label", "urlBinding"], {
           id: nodeId,
           type: { const: "link" },
-          label: { type: "string", description: "Short visible label for a clickable link" },
+          label: { type: "string", maxLength: LIMITS.maxLabelLength, description: "Short visible label for a clickable link" },
           urlBinding: { type: "string", description: "<source>.items[i].url" },
         }),
         obj(["id", "type", "format"], {
@@ -179,23 +182,23 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
         obj(["id", "type", "label", "valueBinding"], {
           id: nodeId,
           type: { const: "metric" },
-          label: str,
+          label: { type: "string", maxLength: LIMITS.maxLabelLength },
           valueBinding: { type: "string", description: "<source>.count or <source>.items[i].<field>" },
         }),
         obj(["id", "type", "valueBinding", "maxValue"], {
           id: nodeId,
           type: { const: "progress" },
-          label: { type: "string" },
+          label: { type: "string", maxLength: LIMITS.maxLabelLength },
           valueBinding: { type: "string", description: "Numeric binding such as source.count" },
-          maxValue: { type: "integer", description: "Full scale, 1-1000000" },
-          widthDp: { type: "integer" },
-          heightDp: { type: "integer" },
+          maxValue: { type: "integer", minimum: 1, maximum: 1_000_000, description: "Full scale, 1-1000000" },
+          widthDp: { type: "integer", minimum: 50, maximum: 240 },
+          heightDp: { type: "integer", minimum: 3, maximum: 16 },
         }),
         obj(["id", "type", "metric"], {
           id: nodeId,
           type: { const: "device_info" },
           metric: { enum: [...DEVICE_METRICS] },
-          label: { type: "string", description: "Short display label" },
+          label: { type: "string", maxLength: LIMITS.maxLabelLength, description: "Short display label" },
           display: { enum: ["text", "metric", "progress"] },
         }),
         obj(["id", "type", "source", "maxItems"], {
@@ -213,18 +216,18 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
         obj(["id", "type", "sizeDp"], {
           id: nodeId,
           type: { const: "spacer" },
-          sizeDp: int,
+          sizeDp: { type: "integer", minimum: 1, maximum: 64 },
           sizeRole: { enum: Object.keys(SPACING_TOKENS) },
         }),
         obj(["id", "type", "label", "action"], {
           id: nodeId,
           type: { const: "button" },
-          label: str,
+          label: { type: "string", maxLength: LIMITS.maxLabelLength },
           action: {
             anyOf: [
               obj(["type", "urlBinding"], {
                 type: { const: "open_url" },
-                urlBinding: { type: "string", description: "<source>.items[i].url" },
+                urlBinding: { type: "string", maxLength: 80, description: "<source>.items[i].url" },
               }),
               obj(["type", "screen"], { type: { const: "open_app" }, screen: { const: "widget_details" } }),
               obj(["type"], { type: { const: "refresh" } }),
@@ -235,23 +238,23 @@ export const flatSpecJsonSchema = obj(["unsupported", "name", "theme", "fontFami
         obj(["id", "type", "label", "isOn", "valueBinding"], {
           id: nodeId,
           type: { const: "toggle" },
-          label: str,
+          label: { type: "string", maxLength: LIMITS.maxLabelLength },
           isOn: { type: "boolean" },
           valueBinding: { type: "string", description: "<source>.count or <source>.items[i].<field>" },
         }),
         obj(["id", "type", "label", "minValue", "maxValue", "step", "valueBinding"], {
           id: nodeId,
           type: { const: "slider" },
-          label: str,
-          minValue: { type: "integer", description: "Minimum value" },
-          maxValue: { type: "integer", description: "Maximum value" },
-          step: { type: ["integer", "null"] },
+          label: { type: "string", maxLength: LIMITS.maxLabelLength },
+          minValue: { type: "integer", minimum: 0, description: "Minimum value" },
+          maxValue: { type: "integer", maximum: 1_000_000, description: "Maximum value" },
+          step: { type: ["integer", "null"], minimum: 1 },
           valueBinding: { type: "string", description: "<source>.count or <source>.items[i].<field>" },
         }),
         obj(["id", "type", "label", "isSelected", "valueBinding"], {
           id: nodeId,
           type: { const: "chip" },
-          label: str,
+          label: { type: "string", maxLength: LIMITS.maxLabelLength },
           isSelected: { type: "boolean" },
           valueBinding: { type: "string", description: "<source>.count or <source>.items[i].<field>" },
         }),

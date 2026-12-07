@@ -420,6 +420,9 @@ export function checkSpec(spec: WidgetSpec, supportedNodes: ReadonlySet<string> 
         break;
       case "progress":
         checkBinding(node.valueBinding, `${path}.valueBinding`, { numericOnly: true });
+        if (node.widthDp !== undefined && node.widthDp > 400) {
+          issues.push({ path: `${path}.widthDp`, message: "progress widthDp should not exceed 400 dp for a home-screen widget" });
+        }
         break;
       case "device_info":
         if (node.display === "progress" && !["battery_level", "storage_used_percent"].includes(node.metric)) {
@@ -430,7 +433,23 @@ export function checkSpec(spec: WidgetSpec, supportedNodes: ReadonlySet<string> 
         if (!sources.has(node.source)) issues.push({ path: `${path}.source`, message: `undeclared data source "${node.source}"` });
         used.add(node.source);
         break;
+      case "slider": {
+        if (node.minValue >= node.maxValue) {
+          issues.push({ path: `${path}.minValue`, message: "slider minValue must be less than maxValue" });
+        }
+        if (node.step !== undefined && node.step <= 0) {
+          issues.push({ path: `${path}.step`, message: "slider step must be greater than 0" });
+        }
+        const binding = parseBinding(node.valueBinding);
+        if (binding && binding.kind === "item" && !(binding.field === "number" || binding.field === "count")) {
+          issues.push({ path: `${path}.valueBinding`, message: "slider valueBinding must bind to a numeric source field" });
+        }
+        break;
+      }
       case "streak_chart": {
+        if (depth > 2) {
+          issues.push({ path, message: "streak_chart should not be nested deeper than 2 levels" });
+        }
         const source = spec.dataSources.find((candidate) => candidate.id === node.source);
         if (source?.connector !== "github" || source.query !== "contribution_streak") {
           issues.push({ path: `${path}.source`, message: "streak_chart requires a GitHub contribution_streak data source" });
