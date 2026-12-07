@@ -20,8 +20,9 @@ import { evaluateDesignQuality } from "./design-quality.js";
 /**
  * Prompt → WidgetSpec.
  *
- * The model proposes a spec; this service validates it. Invalid output is sent back
- * with the exact issues for a bounded number of repairs, never published as-is. Public
+ * The model proposes a spec; this service validates it and runs deterministic
+ * design checks. Invalid or low-contrast output is sent back with exact issues for
+ * bounded repair attempts, never returned as a successful generation. Public
  * website pages explicitly named by the user are read into bounded reference context
  * before generation; widget data is fetched later by trusted connector code. Every run
  * is recorded in `generation_runs`.
