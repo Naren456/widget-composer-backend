@@ -4,7 +4,7 @@ import { type PrismaClient } from "@prisma/client";
 import { HttpError } from "../../lib/errors.js";
 import { createGenerationRun } from "../../repositories/generation.repository.js";
 import { BINDING_HELP, type FlatSpec, flatSpecJsonSchema, toFlat, toTree } from "../../spec/flat.js";
-import { GITHUB_QUERIES, LIMITS, NEWS_QUERIES, WEBSITE_QUERIES, type SpecIssue, validateSpec, type WidgetSpec } from "../../spec/widget-spec.js";
+import { GITHUB_QUERIES, LIMITS, type SpecIssue, validateSpec, type WidgetSpec } from "../../spec/widget-spec.js";
 import { type LlmProvider, type LlmUsage, LlmUnavailableError } from "./llm.js";
 import { fixWidgetPrompt } from "./prompt.js";
 import { COMPONENT_CATALOG, WIDGET_FONT_FAMILIES } from "../../spec/component-catalog.js";
@@ -61,7 +61,6 @@ Available tools and context (the server runs these before asking you to generate
 - For a GitHub streak heatmap, declare query "contribution_streak" and use the "streak_chart" component with that source. The chart shows the last 28 days, current streak, and best streak in the past year; do not approximate it with issue counts.
 - validate_and_repair: the server validates the generated specification, reports exact schema/layout issues, and gives you up to ${MAX_ATTEMPTS - 1} repair attempts. Return a smaller valid layout when a repair says the output is too large or malformed.
 - optimize_for_widget: plan for Android home-screen glanceability across small, medium, and large placements. Choose the best few fields, use short labels, and avoid rendering a full webpage. Do not assume arbitrary responsive reflow; use a compact, robust composition and put essential content first. Use refresh and click actions only when they improve the requested task.
-- attached_image_content: if the user's text explicitly asks to place/use the attached image itself as widget content, set an image node source to exactly "attached_image". Otherwise treat the attachment only as a visual reference. Never use an attached image as content without that explicit request.
 
 Time is read directly from the device clock and requires no data source. Declare at most ${LIMITS.maxDataSources} data sources and use every one you declare. Never claim access to tools or providers not listed here. Bindings: ${BINDING_HELP}.
 
