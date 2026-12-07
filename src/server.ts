@@ -1,25 +1,19 @@
 import { buildApp } from "./app.js";
-import { imageDescriberSettings, loadConfig, llmSettings } from "./config.js";
+import { loadConfig, llmSettings } from "./config.js";
 import { connectDatabase } from "./db/client.js";
 import { githubPublicApi } from "./modules/connectors/github-api.js";
 import { verifyAppleIdToken } from "./modules/auth/apple.js";
 import { verifyGoogleIdToken } from "./modules/auth/google.js";
 import { langChainProvider } from "./modules/generation/langchain.js";
-import { langChainImageDescriber } from "./modules/generation/image-description.js";
 
 const config = loadConfig();
 const db = await connectDatabase(config.DATABASE_URL);
 
 const llmConfig = llmSettings(config);
 const llm = llmConfig ? langChainProvider(llmConfig) : null;
-const describerConfig = imageDescriberSettings(config);
-const imageDescriber = describerConfig ? langChainImageDescriber(describerConfig) : null;
 if (!llmConfig) console.warn("No LLM API key is set: widget generation will answer 503.");
 
 const isServerless = Boolean(process.env.VERCEL);
-if (!isServerless) {
-  console.log(`Web research uses SearXNG at ${config.SEARXNG_URL} (no search API key required).`);
-}
 if (config.NODE_ENV === "production") {
   if (/^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(config.SEARXNG_URL)) {
     console.warn("SEARXNG_URL points at localhost; web research will fail in production. Set a reachable SearXNG base URL.");
@@ -33,7 +27,7 @@ const app = buildApp({
   db,
   config,
   llm,
-  imageDescriber,
+  imageDescriber: null,
   github: githubPublicApi(),
   googleTokenVerifier: verifyGoogleIdToken,
   appleTokenVerifier: verifyAppleIdToken,
