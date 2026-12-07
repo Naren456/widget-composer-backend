@@ -25,9 +25,10 @@ npm test                         # runs against in-process PGlite
 | `NVIDIA_API_KEY` / `NVIDIA_MODEL` | Required for NVIDIA generation |
 | `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | Required for OpenRouter generation |
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID; required to enable Google sign-in |
-| `SEARXNG_URL` | `http://127.0.0.1:8080` — start with `docker compose up -d searxng` |
 
-No key → generation returns 503; previews use sample data. GitHub data is public (no key needed).
+No LLM key → generation returns 503. GitHub data is public (no key needed).
+
+**Generation scope:** `/v1/widgets/generate` is text-only. It converts a mobile prompt into a validated WidgetSpec using the configured LLM, bounded repair attempts, and deterministic design checks. It does not upload reference images, inspect URLs, scrape websites, or run web research. The existing widget, version, preview-data, and device/GitHub data APIs remain available to the mobile app.
 
 Google sign-in uses the OAuth client ID configured in `GOOGLE_CLIENT_ID`. Send `{ "idToken": "..." }` to `/v1/auth/google`. Include an existing app access token to link Google to that account; without one, the API finds or creates an account using Google's verified subject ID.
 
