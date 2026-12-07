@@ -15,9 +15,6 @@ if (!llmConfig) console.warn("No LLM API key is set: widget generation will answ
 
 const isServerless = Boolean(process.env.VERCEL);
 if (config.NODE_ENV === "production") {
-  if (/^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(config.SEARXNG_URL)) {
-    console.warn("SEARXNG_URL points at localhost; web research will fail in production. Set a reachable SearXNG base URL.");
-  }
   if (/^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?::|\/|$)/.test(config.PUBLIC_API_URL)) {
     console.warn("PUBLIC_API_URL points at localhost; callback and asset URLs will be wrong in production.");
   }
@@ -27,7 +24,6 @@ const app = buildApp({
   db,
   config,
   llm,
-  imageDescriber: null,
   github: githubPublicApi(),
   googleTokenVerifier: verifyGoogleIdToken,
   appleTokenVerifier: verifyAppleIdToken,
