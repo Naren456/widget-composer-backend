@@ -29,7 +29,7 @@ export function generationRoutes(deps: Deps): Router {
       schemaVersion: SCHEMA_VERSION,
       supportedSchemaVersions: SUPPORTED_SCHEMA_VERSIONS,
       components: COMPONENT_CATALOG,
-      providers: DATA_PROVIDER_CATALOG,
+      providers: DATA_PROVIDER_CATALOG.filter(({ id }) => id !== "website" && id !== "news"),
       sizes: WIDGET_SIZES,
       themes: WIDGET_THEMES,
       fontFamilies: WIDGET_FONT_FAMILIES,
