@@ -9,7 +9,6 @@ import { generateSpec } from "../modules/generation/service.js";
 import { reviewWidgetDesign } from "../modules/generation/design-review.js";
 import { LlmUnavailableError } from "../modules/generation/llm.js";
 import { previewData } from "../modules/widget-data/service.js";
-import { storeWidgetImage } from "../modules/widget-data/assets.js";
 import { getWidget } from "../modules/widgets/service.js";
 import {
   SCHEMA_VERSION,
@@ -21,25 +20,9 @@ import { COMPONENT_CATALOG, WIDGET_ACTIONS, WIDGET_FONT_FAMILIES, WIDGET_SIZES, 
 import { DATA_PROVIDER_CATALOG } from "../spec/provider-catalog.js";
 import { prompt, rendererId, specFrom, userRateLimit } from "./shared.js";
 
-const referenceImage = z.object({
-  mediaType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-  base64: z.string().min(100).max(4_500_000).regex(/^[A-Za-z0-9+/]+={0,2}$/, "Image must be base64 encoded."),
-}).strict().superRefine((image, ctx) => {
-  const bytes = Buffer.from(image.base64, "base64");
-  const validSignature = image.mediaType === "image/jpeg"
-    ? bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-    : image.mediaType === "image/png"
-      ? bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      : bytes.length > 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
-  const canonical = bytes.toString("base64").replace(/=+$/, "") === image.base64.replace(/=+$/, "");
-  if (!validSignature || !canonical) {
-    ctx.addIssue({ code: "custom", path: ["base64"], message: "Image data does not match its declared image format." });
-  }
-});
-
 export function generationRoutes(deps: Deps): Router {
   const router = Router();
-  const { db, config } = deps;
+  const { db } = deps;
 
   router.get("/widgets/components", (_req, res) => {
     res.json({
@@ -56,39 +39,14 @@ export function generationRoutes(deps: Deps): Router {
 
   router.post("/widgets/generate", userRateLimit("generation", 10), async (req, res) => {
     if (!deps.llm) throw new HttpError(503, "LLM_UNAVAILABLE", "Widget generation is not configured on the server.");
-    const body = parse(z.object({ prompt, widgetId: z.uuid().optional(), image: referenceImage.optional() }).strict(), req.body, "Please enter a valid widget prompt and reference image.");
+    const body = parse(z.object({ prompt, widgetId: z.uuid().optional() }).strict(), req.body, "Please enter a valid widget prompt.");
     const userId = currentUser(res);
     let base: WidgetSpec | undefined;
     if (body.widgetId) {
       const widget = await getWidget(db, userId, body.widgetId);
       base = widget.latestVersion?.spec;
     }
-    const imageAssetId = body.image ? await storeWidgetImage(db, userId, body.image.mediaType, body.image.base64) : undefined;
-    let imageDescription: string | undefined;
-    if (body.image && deps.imageDescriber) {
-      const started = Date.now();
-      try {
-        imageDescription = (await deps.imageDescriber.describe(body.image)) || undefined;
-        devLog("generation", "reference image described", {
-          durationMs: Date.now() - started,
-          characters: imageDescription?.length ?? 0,
-        });
-      } catch (error) {
-        devLog("generation", "reference image description failed", {
-          durationMs: Date.now() - started,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-    const { spec, runId } = await generateSpec(db, deps.llm, {
-      userId,
-      prompt: body.prompt,
-      base,
-      searchBaseUrl: config.SEARXNG_URL,
-      image: body.image,
-      imageDescription,
-      imageAssetId,
-    });
+    const { spec, runId } = await generateSpec(db, deps.llm, { userId, prompt: body.prompt, base });
     res.json({ spec, generationRunId: runId });
   });
 
